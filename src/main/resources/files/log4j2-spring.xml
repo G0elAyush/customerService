@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN" monitorInterval="30" shutdownHook="disable">
+    <Properties>
+        <!-- Pulls values from application.yml/properties with safe fallbacks -->
+        <Property name="APP_NAME">${spring:spring.application.name:-customer-service}</Property>
+        <Property name="LOG_DIR">${spring:logging.file.path:-logs}</Property>
+
+        <!-- Human-readable colored pattern for local dev -->
+        <Property name="CONSOLE_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight{%-5level} [%t] [%X{correlationId}] %style{%logger{36}}{cyan} - %msg%n</Property>
+
+        <!-- Structured, parseable pattern for production files -->
+        <Property name="FILE_PATTERN">%d{yyyy-MM-dd'T'HH:mm:ss.SSSZ} %-5level [${APP_NAME}] [%t] [%X{correlationId}] %logger{36} - %msg%n%throwable</Property>
+    </Properties>
+
+    <Appenders>
+        <!-- 1. Console Appender -->
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${CONSOLE_PATTERN}" disableAnsi="false" />
+        </Console>
+
+		 <!-- 2. Spring Logs Rolling File (All INFO+ logs) -->
+        <RollingFile name="SpringFile"
+                     fileName="${LOG_DIR}/spring.log"
+                     filePattern="${LOG_DIR}/archive/spring-%d{yyyy-MM-dd}-%i.log.gz"
+                     immediateFlush="false">
+            <PatternLayout pattern="${FILE_PATTERN}" />
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true" />
+                <SizeBasedTriggeringPolicy size="50MB" />
+            </Policies>
+            <DefaultRolloverStrategy max="30">
+                <!-- Automatically delete archived logs older than 30 days or if total size exceeds 2GB -->
+                <Delete basePath="${LOG_DIR}/archive" maxDepth="2">
+                    <IfFileName glob="spring-*.log.gz" />
+                    <IfAny>
+                        <IfLastModified age="30d" />
+                        <IfAccumulatedFileSize exceeds="2GB" />
+                    </IfAny>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+        
+        
+        <!-- 3. DB Logs Rolling File (All INFO+ logs) -->
+        <RollingFile name="DBFile"
+                     fileName="${LOG_DIR}/db.log"
+                     filePattern="${LOG_DIR}/archive/db-%d{yyyy-MM-dd}-%i.log.gz"
+                     immediateFlush="true">
+            <PatternLayout pattern="${FILE_PATTERN}" />
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true" />
+                <SizeBasedTriggeringPolicy size="50MB" />
+            </Policies>
+            <DefaultRolloverStrategy max="30">
+                <!-- Automatically delete archived logs older than 30 days or if total size exceeds 2GB -->
+                <Delete basePath="${LOG_DIR}/archive" maxDepth="2">
+                    <IfFileName glob="db-*.log.gz" />
+                    <IfAny>
+                        <IfLastModified age="30d" />
+                        <IfAccumulatedFileSize exceeds="2GB" />
+                    </IfAny>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+        
+        <!-- 4. Main Application Rolling File (All INFO+ logs) -->
+        <RollingFile name="AppFile"
+                     fileName="${LOG_DIR}/${APP_NAME}.log"
+                     filePattern="${LOG_DIR}/archive/${APP_NAME}-%d{yyyy-MM-dd}-%i.log.gz"
+                     immediateFlush="true">
+            <PatternLayout pattern="${FILE_PATTERN}" />
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true" />
+                <SizeBasedTriggeringPolicy size="50MB" />
+            </Policies>
+            <DefaultRolloverStrategy max="30">
+                <!-- Automatically delete archived logs older than 30 days or if total size exceeds 2GB -->
+                <Delete basePath="${LOG_DIR}/archive" maxDepth="2">
+                    <IfFileName glob="${APP_NAME}-*.log.gz" />
+                    <IfAny>
+                        <IfLastModified age="30d" />
+                        <IfAccumulatedFileSize exceeds="2GB" />
+                    </IfAny>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+
+        <!-- 5. Dedicated Error Rolling File (ERROR+ only for rapid incident triage) -->
+        <RollingFile name="ErrorFile"
+                     fileName="${LOG_DIR}/error.log"
+                     filePattern="${LOG_DIR}/archive/error-%d{yyyy-MM-dd}-%i.log.gz"
+                     immediateFlush="true">
+            <ThresholdFilter level="ERROR" onMatch="ACCEPT" onMismatch="DENY" />
+            <PatternLayout pattern="${FILE_PATTERN}" />
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true" />
+                <SizeBasedTriggeringPolicy size="25MB" />
+            </Policies>
+            <DefaultRolloverStrategy max="60">
+                <Delete basePath="${LOG_DIR}/archive" maxDepth="2">
+                    <IfFileName glob="error-*.log.gz" />
+                    <IfLastModified age="60d" />
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+        
+        <!-- 6. Dedicated Error Rolling File (ERROR+ only for rapid incident triage) -->
+        <RollingFile name="DebugFile"
+                     fileName="${LOG_DIR}/debug.log"
+                     filePattern="${LOG_DIR}/archive/debug-%d{yyyy-MM-dd}-%i.log.gz"
+                     immediateFlush="true">
+            <ThresholdFilter level="DEBUG" onMatch="ACCEPT" onMismatch="DENY" />
+            <PatternLayout pattern="${FILE_PATTERN}" />
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true" />
+                <SizeBasedTriggeringPolicy size="25MB" />
+            </Policies>
+            <DefaultRolloverStrategy max="60">
+                <Delete basePath="${LOG_DIR}/archive" maxDepth="2">
+                    <IfFileName glob="debug-*.log.gz" />
+                    <IfLastModified age="60d" />
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+
+        <!-- Async Wrapper to prevent disk I/O from slowing down HTTP threads -->
+
+        <Async name="AsyncSpringFile" bufferSize="1024" includeLocation="false">
+            <AppenderRef ref="SpringFile" />
+            <AppenderRef ref="ErrorFile" />
+        </Async>
+
+        <Async name="AsyncDBFile" bufferSize="1024" includeLocation="false">
+            <AppenderRef ref="DBFile" />
+            <AppenderRef ref="ErrorFile" />
+        </Async>
+
+        <Async name="AsyncAppFile" bufferSize="2048" includeLocation="false">
+            <AppenderRef ref="AppFile" />
+            <AppenderRef ref="ErrorFile" />
+        </Async>
+
+        <Async name="AsyncRootFile" bufferSize="1024" includeLocation="false">
+            <AppenderRef ref="DebugFile" />
+            <AppenderRef ref="ErrorFile" />
+        </Async>
+    </Appenders>
+
+    <Loggers>
+        <!-- Local / Dev Profile: Console + verbose SQL & application debugging -->
+        <SpringProfile name="default | local | dev">
+        
+        	<Logger name="org.springframework" level="INFO" additivity="false">
+                <AppenderRef ref="SpringFile" />
+            </Logger>
+            <Logger name="org.hibernate" level="INFO" additivity="false">
+        		<AppenderRef ref="DBFile" />
+    		</Logger>            
+            <Logger name="org.hibernate.SQL" level="DEBUG" additivity="false">
+                <AppenderRef ref="DBFile" />
+            </Logger>
+            <Logger name="org.hibernate.orm.jdbc.bind" level="TRACE" additivity="false">
+                <AppenderRef ref="DBFile" />
+            </Logger>
+            
+            <Logger name="com.mydigitalbank.customerService" level="DEBUG" additivity="false">
+                <AppenderRef ref="AppFile" />
+            </Logger>
+            
+            <Root level="INFO">
+                <AppenderRef ref="AsyncRootFile" />
+                <AppenderRef ref="Console" />
+            </Root>
+        </SpringProfile>
+
+        <!-- Production / Staging Profile: Async rolling files only, no SQL spam -->
+        <SpringProfile name="prod | staging">
+            
+ 			<Logger name="org.springframework" level="WARN" additivity="false">
+                <AppenderRef ref="AsyncSpringFile" />
+            </Logger>
+
+            <Logger name="org.hibernate" level="WARN" additivity="false">
+                <AppenderRef ref="AsyncDBFile" />
+            </Logger>
+
+            <Logger name="com.mydigitalbank.customerService" level="INFO" additivity="false">
+                <AppenderRef ref="AsyncAppFile" />
+            </Logger>
+
+            <Root level="INFO">
+                <AppenderRef ref="AsyncRootFile" />
+            </Root>
+        </SpringProfile>
+    </Loggers>
+</Configuration>

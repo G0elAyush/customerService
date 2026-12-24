@@ -1,31 +1,25 @@
 package com.mydigitalbank.customerService.entity;
 
+import com.myapp.restapiframework.entity.BaseEntity;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "CUSTMER_DATA")
 @Data
+@EqualsAndHashCode(callSuper = true)
 @AllArgsConstructor
 @NoArgsConstructor
-public class Customer{
+public class Customer extends BaseEntity{
 	
-	@Column(nullable = false, name = "seq")
-	@Id
-	@GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "customer_generator")
-	@SequenceGenerator(name = "customer_generator", sequenceName = "customer_seq", allocationSize = 1)
-	private long id;
-
 	@Column(nullable = false, length = 150)
 	private String userName;
 
